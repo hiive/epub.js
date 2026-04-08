@@ -536,10 +536,18 @@ class IframeView {
 		});
 
 		var doSizing = function() {
-			console.log("[sizeFigureImages] doSizing: contentHeight=" + contentHeight + ", maxW=" + maxW + ", figures=" + figures.length);
 			figures.forEach(function(figure) {
 				var img = figure.querySelector("img");
 				if (!img || !img.naturalWidth || !img.naturalHeight) return;
+
+				// Only size figures that have captions or visible chrome.
+				// A figure wrapping just an image (like a cover) should not
+				// be constrained — the general img rules handle it.
+				var hasCaption = figure.querySelector("figcaption");
+				var figCS = win.getComputedStyle(figure);
+				var hasBorder = parseFloat(figCS.borderTopWidth) > 0 ||
+					parseFloat(figCS.borderBottomWidth) > 0;
+				if (!hasCaption && !hasBorder) return;
 
 				var figStyle = win.getComputedStyle(figure);
 				var borderV = parseFloat(figStyle.borderTopWidth) + parseFloat(figStyle.borderBottomWidth);
