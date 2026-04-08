@@ -9,3 +9,4 @@ lib
 dist
 documentation/html
 types/*.jsdist/
+/test-results/.last-run.json
