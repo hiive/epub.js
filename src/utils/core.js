@@ -488,6 +488,13 @@ export function parse(markup, mime, forceXMLDom) {
 		markup = markup.slice(1);
 	}
 
+	// Chromium's newer XML parser rejects a DOCTYPE whose name runs straight into
+	// the internal subset ("<!DOCTYPE html[]>"), although XML makes that space
+	// optional. Add it, but only to the real DOCTYPE in the prolog: text that
+	// looks like one inside a comment or the document stays as written.
+	// https://github.com/futurepress/epub.js/issues/1420
+	markup = markup.replace(/^(\s*(?:<\?(?:(?!\?>)[\s\S])*\?>\s*|<!--(?:(?!-->)[\s\S])*-->\s*)*<!DOCTYPE\s+[^\s[>]+)\[/, "$1 [");
+
 	doc = new Parser().parseFromString(markup, mime);
 
 	return doc;

@@ -28,7 +28,9 @@ class Path {
 		}
 
 		this.filename = parsed.base;
-		this.extension = parsed.ext.slice(1);
+		// path.parse() ignores a trailing slash, but a directory such as
+		// "book.epub/" has no extension
+		this.extension = this.isDirectory(pathString) ? "" : parsed.ext.slice(1);
 
 	}
 

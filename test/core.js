@@ -1,6 +1,7 @@
 import assert from 'assert';
 import Url from '../src/utils/url';
 import Path from '../src/utils/path';
+import { parse } from '../src/utils/core';
 
 describe('Core', function() {
 
@@ -57,8 +58,7 @@ describe('Core', function() {
 				assert.equal( resolved, "http://example.com/derf.html" );
 			});
 
-			// Doesn't work with path.parse
-			xit("should handle directory with a dot", function() {
+			it("should handle directory with a dot", function() {
 				var a = "http://example.com/fred/chasen/index.epub/";
 
 				var url = new Url(a);
@@ -193,6 +193,40 @@ describe('Core', function() {
 
 		});
 
+
+	});
+
+	describe('parse', function() {
+
+		const MIME = "application/xhtml+xml";
+		const page = (text) => `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body><p>${text}</p></body></html>`;
+		const errors = (doc) => doc.getElementsByTagName("parsererror").length;
+		const paragraph = (doc) => doc.getElementsByTagName("p")[0].textContent;
+
+		it("should parse a doctype with no space before the internal subset", function() {
+			const doc = parse('<?xml version="1.0"?>\n<!DOCTYPE html[]>\n' + page("ok"), MIME);
+			assert.equal( errors(doc), 0 );
+			assert.equal( paragraph(doc), "ok" );
+		});
+
+		it("should keep entities declared in an unspaced internal subset", function() {
+			const doc = parse('<?xml version="1.0"?>\n<!DOCTYPE html[<!ENTITY x "ok">]>\n' + page("&x;"), MIME);
+			assert.equal( errors(doc), 0 );
+			assert.equal( paragraph(doc), "ok" );
+		});
+
+		it("should parse an unspaced doctype after a byte order mark and a comment", function() {
+			const doc = parse('\uFEFF<?xml version="1.0"?>\n<!-- <!DOCTYPE x[]> -->\n<!DOCTYPE html[]>\n' + page("ok"), MIME);
+			assert.equal( errors(doc), 0 );
+			assert.equal( paragraph(doc), "ok" );
+			assert.equal( doc.firstChild.data, " <!DOCTYPE x[]> " );
+		});
+
+		it("should not change doctype-like text inside the document", function() {
+			const doc = parse('<?xml version="1.0"?>\n<!DOCTYPE html>\n' + page("<![CDATA[<!DOCTYPE x[]>]]>"), MIME);
+			assert.equal( errors(doc), 0 );
+			assert.equal( paragraph(doc), "<!DOCTYPE x[]>" );
+		});
 
 	});
 

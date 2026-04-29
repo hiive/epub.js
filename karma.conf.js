@@ -139,7 +139,8 @@ module.exports = function(config) {
     customLaunchers: {
       ChromeHeadlessNoSandbox: {
         base: 'ChromeHeadless',
-        flags: ['--no-sandbox']
+        // Chrome's newer XML parser is stricter and off by default in test browsers
+        flags: ['--no-sandbox', '--enable-features=XMLRustForNonXslt']
       }
     }
 
