@@ -158,6 +158,16 @@ class Contents {
 		rect = range.getBoundingClientRect();
 		width = rect.width;
 
+		// Left-to-right columns never extend left of the text area, so anything
+		// there is hidden on purpose (e.g. headings for screen readers at
+		// left: -999em). Leave it out, or it adds blank pages after the chapter.
+		// Right-to-left columns do run to the left, so there it all counts.
+		let style = this.window.getComputedStyle(content);
+		if (style.direction !== "rtl") {
+			let textStart = content.getBoundingClientRect().left + content.clientLeft + (parseFloat(style.paddingLeft) || 0);
+			width = Math.max(0, rect.right - Math.max(rect.left, textStart));
+		}
+
 		if (border && border.width) {
 			width += border.width;
 		}
