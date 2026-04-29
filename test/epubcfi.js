@@ -152,7 +152,7 @@ describe('EpubCFI', function() {
 	describe('#fromNode()', function() {
 		var base = "/6/4[chap01ref]";
 		// var contents = fs.readFileSync(__dirname + '/fixtures/chapter1-highlights.xhtml', 'utf8');
-		var contents = require('./fixtures/chapter1-highlights.xhtml').default;
+		var contents = require('./fixtures/chapter1-highlights.xhtml');
 
 		// var serializer = new XMLSerializer();
 		// var doc = serializer.serializeToString(contents);
@@ -201,16 +201,16 @@ describe('EpubCFI', function() {
 		var base = "/6/4[chap01ref]";
 
 		// var contentsClean = fs.readFileSync(__dirname + '/fixtures/chapter1.xhtml', 'utf8');
-		var contentsClean = require('./fixtures/chapter1.xhtml').default;
+		var contentsClean = require('./fixtures/chapter1.xhtml');
 
 		var doc = new DOMParser().parseFromString(contentsClean, "application/xhtml+xml");
 
 		// var contentsHighlights = fs.readFileSync(__dirname + '/fixtures/chapter1-highlights.xhtml', 'utf8');
-		var contentsHighlights = require('./fixtures/chapter1-highlights.xhtml').default;
+		var contentsHighlights = require('./fixtures/chapter1-highlights.xhtml');
 		var docHighlights = new DOMParser().parseFromString(contentsHighlights, "application/xhtml+xml");
 
 		// var highlightContents = fs.readFileSync(__dirname + '/fixtures/highlight.xhtml', 'utf8');
-		var highlightContents = require('./fixtures/highlight.xhtml').default;
+		var highlightContents = require('./fixtures/highlight.xhtml');
 		var docHighlightsAlice = new DOMParser().parseFromString(highlightContents, "application/xhtml+xml");
 
 		it('get a cfi from a collapsed range', function() {
@@ -317,7 +317,7 @@ describe('EpubCFI', function() {
 	describe('#toRange()', function() {
 		var base = "/6/4[chap01ref]";
 		// var contents = fs.readFileSync(__dirname + '/fixtures/chapter1-highlights.xhtml', 'utf8');
-		var contents = require('./fixtures/chapter1-highlights.xhtml').default;
+		var contents = require('./fixtures/chapter1-highlights.xhtml');
 
 		var doc = new DOMParser().parseFromString(contents, "application/xhtml+xml");
 

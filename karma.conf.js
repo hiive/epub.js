@@ -1,10 +1,17 @@
+const webpack = require("webpack");
 let webpackConfig = require("./webpack.config.js");
 webpackConfig.mode = "development";
 webpackConfig.externals = {};
+// Each test file is an entry of its own, and karma-webpack names the output
+delete webpackConfig.entry;
+delete webpackConfig.output;
 webpackConfig.module.rules.push({
   test: /\.xhtml$/i,
-  use: 'raw-loader',
+  type: 'asset/source',
 });
+// "assert" needs these, and webpack no longer adds Node's own modules
+webpackConfig.resolve.fallback = { util: require.resolve("util/") };
+webpackConfig.plugins.push(new webpack.ProvidePlugin({ process: "process/browser.js" }));
 
 module.exports = function(config) {
   config.set({
@@ -15,7 +22,7 @@ module.exports = function(config) {
 
     // frameworks to use
     // available frameworks: https://npmjs.org/browse/keyword/karma-adapter
-    frameworks: ['mocha'],
+    frameworks: ['mocha', 'webpack'],
 
 
     // list of files / patterns to load in the browser
@@ -48,43 +55,7 @@ module.exports = function(config) {
       // 'test/**/*.js': ['webpack', 'sourcemap']
     },
 
-    webpack: webpackConfig, 
-    
-    // {
-    //   mode: "development",
-    //   externals: {
-    //     "jszip": "JSZip"
-    //     // "xmldom": "xmldom"
-    //   },
-    //   devtool: 'inline-source-map',
-    //   resolve: {
-    //     alias: {
-    //       path: "path-webpack"
-    //     }
-    //   },
-    //   module: {
-    //     rules: [
-    //       {
-    //         test: /\.js$/,
-    //         exclude: /node_modules/,
-    //         loader: "babel-loader",
-    //         query: {
-    //           presets: [["@babel/preset-env", {
-    //             targets: "defaults",
-    //           }]],
-    //         }
-    //       },
-    //       {
-    //         test: /\.xhtml$/i,
-    //         use: 'raw-loader',
-    //       }
-    //     ]
-    //   }
-    // },
-
-    webpackMiddleware: {
-      stats: 'errors-only'
-    },
+    webpack: webpackConfig,
 
     // test results reporter to use
     // possible values: 'dots', 'progress'

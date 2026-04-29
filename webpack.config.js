@@ -20,7 +20,7 @@ if (MINIMIZE) {
 }
 
 module.exports = {
-	mode: process.env.NODE_ENV,
+	mode: process.env.NODE_ENV || "development",
 	entry: {
 		"epub": "./src/epub.js",
 	},
@@ -50,7 +50,7 @@ module.exports = {
 	devServer: {
 		host: hostname,
 		port: port,
-		inline: true,
+		static: path.resolve(__dirname),
 		headers: {
 			"Access-Control-Allow-Origin": "*",
 			"Access-Control-Allow-Methods": "GET,PUT,POST,DELETE",
