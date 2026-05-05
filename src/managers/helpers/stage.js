@@ -47,6 +47,9 @@ class Stage {
 		container.style.lineHeight = "0";
 		container.style.verticalAlign = "top";
 		container.style.position = "relative";
+		// The managers correct the scroll position themselves when chapters are
+		// added, and the browser doing so as well would move it twice as far
+		container.style.overflowAnchor = "none";
 
 		if(axis === "horizontal") {
 			// container.style.whiteSpace = "nowrap";

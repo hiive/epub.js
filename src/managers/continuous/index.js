@@ -73,8 +73,10 @@ class ContinuousViewManager extends DefaultViewManager {
 	}
 
 	display(section, target){
+		this.held = undefined;
 		return DefaultViewManager.prototype.display.call(this, section, target)
 			.then(function () {
+				this.hold(section);
 				return this.fill();
 			}.bind(this));
 	}
@@ -93,6 +95,58 @@ class ContinuousViewManager extends DefaultViewManager {
 		});
 
 		return full.promise;
+	}
+
+	/**
+	 * Keep the target that was displayed where it is until the reader scrolls.
+	 * The text around it still moves: content hooks, fonts and pictures change
+	 * its height, and chapters are added before it.
+	 * @private
+	 */
+	hold(section){
+		if (!this.target || this.isPaginated || this.settings.fullsize || this.settings.axis !== "vertical") return;
+
+		const view = this.views.find(section);
+		if (!view) return;
+
+		this.held = { view, target: this.target, top: this.container.scrollTop };
+		this.returnToHeld();
+	}
+
+	/**
+	 * @private
+	 * @returns {boolean} whether there is a target to return to
+	 */
+	returnToHeld(){
+		if (!this.held) return false;
+
+		const { view, target } = this.held;
+		if (!view.contents || this.views.indexOf(view) < 0) {
+			this.held = undefined;
+			return false;
+		}
+
+		const top = Math.round(view.offset().top + view.locationOf(target).top);
+		if (Math.abs(top - this.container.scrollTop) > 1) {
+			this.scrollTo(this.container.scrollLeft, top, true);
+		}
+		// Not always as far as asked, near the end of what is loaded
+		this.held.top = this.container.scrollTop;
+		return true;
+	}
+
+	/**
+	 * Keep what is on screen in place when a chapter changes size.
+	 * @private
+	 */
+	afterViewResized(view, bounds, added){
+		view.expanded = true;
+		if (this.returnToHeld()) return;
+
+		const bottom = view.offset().top + bounds.height - bounds.heightDelta;
+		if (added || (this.settings.axis === "vertical" && !this.isPaginated && bottom <= this.container.scrollTop)) {
+			this.counter(bounds);
+		}
 	}
 
 	moveTo(offset){
@@ -136,7 +190,7 @@ class ContinuousViewManager extends DefaultViewManager {
 		this.views.append(view);
 
 		view.on(EVENTS.VIEWS.RESIZED, (bounds) => {
-			view.expanded = true;
+			this.afterViewResized(view, bounds);
 		});
 
 		view.on(EVENTS.VIEWS.AXIS, (axis) => {
@@ -158,7 +212,7 @@ class ContinuousViewManager extends DefaultViewManager {
 		var view = this.createView(section);
 
 		view.on(EVENTS.VIEWS.RESIZED, (bounds) => {
-			view.expanded = true;
+			this.afterViewResized(view, bounds);
 		});
 
 		view.on(EVENTS.VIEWS.AXIS, (axis) => {
@@ -180,8 +234,7 @@ class ContinuousViewManager extends DefaultViewManager {
 		var view = this.createView(section);
 
 		view.on(EVENTS.VIEWS.RESIZED, (bounds) => {
-			this.counter(bounds);
-			view.expanded = true;
+			this.afterViewResized(view, bounds, true);
 		});
 
 		view.on(EVENTS.VIEWS.AXIS, (axis) => {
@@ -504,6 +557,10 @@ class ContinuousViewManager extends DefaultViewManager {
 
 	onScroll(){
 		let {top: scrollTop, left: scrollLeft} = this.syncScrollPosition();
+
+		if (this.held && Math.abs(scrollTop - this.held.top) > 1) {
+			this.held = undefined;
+		}
 
 		if(!this.ignore) {
 

@@ -26,7 +26,8 @@ export interface RenditionOptions {
   snap?: boolean | object,
   defaultDirection?: string,
   allowScriptedContent?: boolean,
-  allowPopups?: boolean
+  allowPopups?: boolean,
+  fitContent?: boolean
 }
 
 export interface DisplayedLocation {

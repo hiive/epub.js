@@ -39,6 +39,7 @@ import ContinuousViewManager from "./managers/continuous/index";
  * @param {string} [options.defaultDirection='ltr'] default text direction
  * @param {boolean} [options.allowScriptedContent=false] enable running scripts in content
  * @param {boolean} [options.allowPopups=false] enable opening popup in content
+ * @param {boolean} [options.fitContent=true] add rules that fit images to the page and keep tables and figures in one piece
  */
 class Rendition {
 	constructor(book, options) {
@@ -59,7 +60,8 @@ class Rendition {
 			snap: false,
 			defaultDirection: "ltr",
 			allowScriptedContent: false,
-			allowPopups: false
+			allowPopups: false,
+			fitContent: true
 		});
 
 		extend(this.settings, options);
@@ -87,7 +89,9 @@ class Rendition {
 
 		this.hooks.content.register(this.handleLinks.bind(this));
 		this.hooks.content.register(this.passEvents.bind(this));
-		this.hooks.content.register(this.adjustImages.bind(this));
+		if (this.settings.fitContent) {
+			this.hooks.content.register(this.adjustImages.bind(this));
+		}
 
 		this.book.spine.hooks.content.register(this.injectIdentifier.bind(this));
 
@@ -958,11 +962,10 @@ class Rendition {
 
 		let computed = contents.window.getComputedStyle(contents.content, null);
 		let contentHeight = contents.content.offsetHeight - (parseFloat(computed.paddingTop) + parseFloat(computed.paddingBottom));
-		let horizontalPadding = parseFloat(computed.paddingLeft) + parseFloat(computed.paddingRight);
-		let maxWidth = this._layout.columnWidth ? (this._layout.columnWidth - horizontalPadding) + "px" : "100%";
+		// With one page, the column width still includes the padding
+		let padding = this._layout.divisor > 1 ? 0 : parseFloat(computed.paddingLeft) + parseFloat(computed.paddingRight);
+		let maxWidth = this._layout.columnWidth ? (this._layout.columnWidth - padding) + "px" : "100%";
 		let maxHeight = Math.floor(contentHeight * 0.95) + "px";
-
-		let fullHeight = Math.floor(contentHeight) + "px";
 
 		contents.addStylesheetRules({
 			"img" : {
@@ -980,10 +983,7 @@ class Rendition {
 				"break-inside": "avoid"
 			},
 			"figure" : {
-				"max-height": fullHeight + "!important",
-				"break-inside": "avoid",
-				"box-sizing": "border-box",
-				"overflow": "hidden"
+				"break-inside": "avoid"
 			},
 			"table, blockquote, pre, details" : {
 				"break-inside": "avoid"
