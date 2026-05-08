@@ -627,8 +627,7 @@ class ContinuousViewManager extends DefaultViewManager {
 
 	next(){
 
-		let delta = this.layout.props.name === "pre-paginated" &&
-								this.layout.props.spread ? this.layout.props.delta * 2 : this.layout.props.delta;
+		let delta = this.layout.props.delta;
 
 		if(!this.views.length) return;
 
@@ -649,8 +648,7 @@ class ContinuousViewManager extends DefaultViewManager {
 
 	prev(){
 
-		let delta = this.layout.props.name === "pre-paginated" &&
-								this.layout.props.spread ? this.layout.props.delta * 2 : this.layout.props.delta;
+		let delta = this.layout.props.delta;
 
 		if(!this.views.length) return;
 

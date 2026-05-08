@@ -3,6 +3,7 @@ import EpubCFI from "./epubcfi";
 import Rendition from "./rendition";
 import Contents from "./contents";
 import Layout from "./layout";
+import Locations from "./locations";
 import ePub from "./epub";
 
 export default ePub;
@@ -11,5 +12,6 @@ export {
 	EpubCFI,
 	Rendition,
 	Contents,
-	Layout
+	Layout,
+	Locations
 };

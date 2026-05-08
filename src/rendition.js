@@ -423,10 +423,11 @@ class Rendition {
 
 		view.on(EVENTS.VIEWS.MARK_CLICKED, (cfiRange, data) => this.triggerMarkEvent(cfiRange, data, view.contents));
 
-		this.hooks.render.trigger(view, this)
+		// The view waits for this before it counts as displayed
+		view.prepared = this.hooks.render.trigger(view, this)
 			.then(() => {
 				if (view.contents) {
-					this.hooks.content.trigger(view.contents, this).then(() => {
+					return this.hooks.content.trigger(view.contents, this).then(() => {
 						/**
 						 * Emit that a section has been rendered
 						 * @event rendered
@@ -954,7 +955,7 @@ class Rendition {
 	 */
 	adjustImages(contents) {
 
-		if (this._layout.name === "pre-paginated") {
+		if (contents.fixedPage) {
 			return new Promise(function(resolve){
 				resolve();
 			});

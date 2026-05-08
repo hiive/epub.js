@@ -131,7 +131,7 @@ class Themes {
 		this._current = name;
 		this.update(name);
 
-		contents = this.rendition.getContents();
+		contents = this.themedContents();
 		contents.forEach( (content) => {
 			content.removeClass(prev);
 			content.addClass(name);
@@ -143,10 +143,19 @@ class Themes {
 	 * @param {string} name
 	 */
 	update (name) {
-		var contents = this.rendition.getContents();
+		var contents = this.themedContents();
 		contents.forEach( (content) => {
 			this.add(name, content);
 		});
+	}
+
+	/**
+	 * The displayed contents that follow the theme. A fixed page is designed as
+	 * a whole, so it keeps its own colours and fonts.
+	 * @private
+	 */
+	themedContents () {
+		return this.rendition.getContents().filter((contents) => !contents.fixedPage);
 	}
 
 	/**
@@ -154,6 +163,8 @@ class Themes {
 	 * @param {Contents} contents
 	 */
 	inject (contents) {
+		if (contents.fixedPage) return;
+
 		var links = [];
 		var themes = this._themes;
 		var theme;
@@ -203,7 +214,7 @@ class Themes {
 	 * @param {boolean} priority
 	 */
 	override (name, value, priority) {
-		var contents = this.rendition.getContents();
+		var contents = this.themedContents();
 
 		this._overrides[name] = {
 			value: value,
@@ -216,7 +227,7 @@ class Themes {
 	}
 
 	removeOverride (name) {
-		var contents = this.rendition.getContents();
+		var contents = this.themedContents();
 
 		delete this._overrides[name];
 
@@ -230,6 +241,8 @@ class Themes {
 	 * @param {Content} content
 	 */
 	overrides (contents) {
+		if (contents.fixedPage) return;
+
 		var overrides = this._overrides;
 
 		for (var rule in overrides) {

@@ -1080,15 +1080,24 @@ class Contents {
 		// Fixes Safari column cut offs, but causes RTL issues
 		// this.css("display", "inline-block");
 
+		// The pages fill the whole document, so nothing may move or limit them
+		for (const [property, value] of [["margin", "0"], ["padding", "0"], ["border", "0"], ["max-width", "none"], ["max-height", "none"]]) {
+			this.documentElement.style.setProperty(property, value, "important");
+		}
+		this.css("max-height", "none", true);
+
 		this.css("overflow-y", "hidden");
 		this.css("margin", "0", true);
 
 		if (axis === "vertical") {
-			this.css("padding-top", (gap / 2) + "px", true);
-			this.css("padding-bottom", (gap / 2) + "px", true);
-			this.css("padding-left", "20px");
-			this.css("padding-right", "20px");
+			// The columns are below each other, each as high as the page
+			this.css("padding-top", "20px", true);
+			this.css("padding-bottom", "20px", true);
+			this.css("padding-left", (gap / 2) + "px", true);
+			this.css("padding-right", (gap / 2) + "px", true);
 			this.css(COLUMN_AXIS, "vertical");
+			gap = 40;
+			columnWidth = height - gap;
 		} else {
 			this.css("padding-top", "20px");
 			this.css("padding-bottom", "20px");

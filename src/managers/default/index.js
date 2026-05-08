@@ -3,6 +3,7 @@ import {extend, defer, windowBounds, isNumber} from "../../utils/core";
 import scrollType from "../../utils/scrolltype";
 import Mapping from "../../mapping";
 import Queue from "../../utils/queue";
+import { isFixed, spreadOf } from "../helpers/spread";
 import Stage from "../helpers/stage";
 import Views from "../helpers/views";
 import { EVENTS } from "../../utils/constants";
@@ -241,23 +242,37 @@ class DefaultViewManager {
 		}, epubcfi || this.target);
 	}
 
-	createView(section, forceRight) {
-		return new this.View(section, extend(this.viewSettings, { forceRight }) );
+	createView(section, fixed) {
+		return new this.View(section, extend(this.viewSettings, { fixed: fixed || this.fixedSettings(section) }));
 	}
 
-	handleNextPrePaginated(forceRight, section, action) {
-		let next;
+	/** @returns {boolean} whether a section is a single page of a given size */
+	isFixed(section) {
+		return isFixed(section, this.settings.layout === "pre-paginated");
+	}
 
-		if (this.layout.name === "pre-paginated" && this.layout.divisor > 1) {
-			if (forceRight || section.index === 0) {
-				// First page (cover) should stand alone for pre-paginated books
-				return;
-			}
-			next = section.next();
-			if (next && !next.properties.includes("page-spread-left")) {
-				return action.call(this, next);
-			}
-		}
+	/** How to show a section by itself if it is a fixed page, or undefined. */
+	fixedSettings(section) {
+		return this.isFixed(section) ? { side: "center", spread: false } : undefined;
+	}
+
+	/**
+	 * Show a fixed page, with the page next to it if the two fit.
+	 * @private
+	 */
+	displayPages(section) {
+		this.clear();
+		// A chapter of vertical text before it changes these
+		this.updateAxis("horizontal");
+		this.updateLayout();
+
+		const rtl = this.settings.direction === "rtl";
+		const spread = this.layout.divisor > 1;
+		const pages = spread ? spreadOf(section, rtl, this.settings.layout === "pre-paginated") : [{ section, side: "center" }];
+		this.pagesSpread = spread;
+		return Promise.all(pages.map((page) =>
+			this.add(page.section, { side: page.side, spread, alone: pages.length === 1 })
+		)).then(() => this.views.show());
 	}
 
 	display(section, target){
@@ -273,11 +288,17 @@ class DefaultViewManager {
 		// If the window is resized before rendered, call resize with original target
 		this.target = target;
 
+		if (section && this.isFixed(section)) {
+			// The whole page is shown, whatever the place in it
+			this.target = target = undefined;
+			if (this.isPaginated) return this.displayPages(section);
+		}
+
 		// Check to make sure the section we want isn't already shown
 		var visible = this.views.find(section);
 
 		// View is already shown, just move to correct location in view
-		if(visible && section && this.layout.name !== "pre-paginated") {
+		if(visible && section) {
 			let offset = visible.offset();
 
 			if (this.settings.direction === "ltr") {
@@ -300,12 +321,7 @@ class DefaultViewManager {
 		// Hide all current views
 		this.clear();
 
-		let forceRight = false;
-		if (this.layout.name === "pre-paginated" && this.layout.divisor === 2 && section.properties.includes("page-spread-right")) {
-			forceRight = true;
-		}
-
-		this.add(section, forceRight)
+		this.add(section)
 			.then(function(view){
 
 				// Move to correct place within the section, if needed
@@ -318,9 +334,6 @@ class DefaultViewManager {
 			}.bind(this), (err) => {
 				displaying.reject(err);
 			})
-			.then(function(){
-				return this.handleNextPrePaginated(forceRight, section, this.add);
-			}.bind(this))
 			.then(function(){
 
 				this.views.show();
@@ -351,17 +364,14 @@ class DefaultViewManager {
 
 		if(!this.isPaginated) {
 			distY = offset.top;
+		} else if (this.settings.axis === "vertical") {
+			this.scrollTo(0, Math.floor(offset.top / this.layout.height) * this.layout.height, true);
+			return;
 		} else {
 			distX = Math.floor(offset.left / this.layout.delta) * this.layout.delta;
 
 			if (distX + this.layout.delta > this.container.scrollWidth) {
 				distX = this.container.scrollWidth - this.layout.delta;
-			}
-
-			distY = Math.floor(offset.top / this.layout.delta) * this.layout.delta;
-
-			if (distY + this.layout.delta > this.container.scrollHeight) {
-				distY = this.container.scrollHeight - this.layout.delta;
 			}
 		}
 		if(this.settings.direction === 'rtl'){
@@ -376,8 +386,8 @@ class DefaultViewManager {
 		this.scrollTo(distX, distY, true);
 	}
 
-	add(section, forceRight){
-		var view = this.createView(section, forceRight);
+	add(section, fixed){
+		var view = this.createView(section, fixed);
 
 		this.views.append(view);
 
@@ -396,8 +406,8 @@ class DefaultViewManager {
 		return view.display(this.request);
 	}
 
-	append(section, forceRight){
-		var view = this.createView(section, forceRight);
+	append(section, fixed){
+		var view = this.createView(section, fixed);
 		this.views.append(view);
 
 		view.onDisplayed = this.afterDisplayed.bind(this);
@@ -414,8 +424,8 @@ class DefaultViewManager {
 		return view.display(this.request);
 	}
 
-	prepend(section, forceRight){
-		var view = this.createView(section, forceRight);
+	prepend(section, fixed){
+		var view = this.createView(section, fixed);
 
 		view.on(EVENTS.VIEWS.RESIZED, (bounds) => {
 			this.counter(bounds);
@@ -464,7 +474,9 @@ class DefaultViewManager {
 
 		if(!this.views.length) return;
 
-		if(this.isPaginated && this.settings.axis === "horizontal" && (!dir || dir === "ltr")) {
+		if (this.isPaginated && this.isFixed(this.views.last().section)) {
+			next = this.views.last().section.next();
+		} else if(this.isPaginated && this.settings.axis === "horizontal" && (!dir || dir === "ltr")) {
 
 			this.scrollLeft = Math.floor(this.container.scrollLeft);
 
@@ -513,20 +525,17 @@ class DefaultViewManager {
 			next = this.views.last().section.next();
 		}
 
+		if (next && this.isPaginated && this.isFixed(next)) {
+			return this.displayPages(next);
+		}
+
 		if(next) {
 			this.clear();
 			// The new section may have a different writing-mode from the old section. Thus, we need to update layout.
 			this.updateLayout();
 
-			let forceRight = false;
-			if (this.layout.name === "pre-paginated" && this.layout.divisor === 2 && next.properties.includes("page-spread-right")) {
-				forceRight = true;
-			}
-
-			return this.append(next, forceRight)
-				.then(function(){
-					return this.handleNextPrePaginated(forceRight, next, this.append);
-				}.bind(this), (err) => {
+			return this.append(next)
+				.catch((err) => {
 					return err;
 				})
 				.then(function(){
@@ -553,7 +562,9 @@ class DefaultViewManager {
 
 		if(!this.views.length) return;
 
-		if(this.isPaginated && this.settings.axis === "horizontal" && (!dir || dir === "ltr")) {
+		if (this.isPaginated && this.isFixed(this.views.first().section)) {
+			prev = this.views.first().section.prev();
+		} else if(this.isPaginated && this.settings.axis === "horizontal" && (!dir || dir === "ltr")) {
 
 			this.scrollLeft = Math.floor(this.container.scrollLeft);
 
@@ -606,26 +617,17 @@ class DefaultViewManager {
 
 		}
 
+		if (prev && this.isPaginated && this.isFixed(prev)) {
+			return this.displayPages(prev);
+		}
+
 		if(prev) {
 			this.clear();
 			// The new section may have a different writing-mode from the old section. Thus, we need to update layout.
 			this.updateLayout();
 
-			let forceRight = false;
-			if (this.layout.name === "pre-paginated" && this.layout.divisor === 2 && typeof prev.prev() !== "object") {
-				forceRight = true;
-			}
-
-			return this.prepend(prev, forceRight)
-				.then(function(){
-					var left;
-					if (this.layout.name === "pre-paginated" && this.layout.divisor > 1) {
-						left = prev.prev();
-						if (left) {
-							return this.prepend(left);
-						}
-					}
-				}.bind(this), (err) => {
+			return this.prepend(prev)
+				.catch((err) => {
 					return err;
 				})
 				.then(function(){
@@ -640,6 +642,8 @@ class DefaultViewManager {
 						} else {
 							this.scrollTo(this.container.scrollWidth - this.layout.delta, 0, true);
 						}
+					} else if (this.isPaginated) {
+						this.scrollTo(0, this.container.scrollHeight - this.layout.height, true);
 					}
 					this.views.show();
 				}.bind(this));
@@ -676,13 +680,22 @@ class DefaultViewManager {
 		return this.location;
 	}
 
+	/** Location of a fixed page, which is always the whole of its section. */
+	fixedLocation(view) {
+		const { index, href } = view.section;
+		const cfi = view.contents.cfiFromNode(view.contents.content);
+		return { index, href, pages: [1], totalPages: 1, mapping: { start: cfi, end: cfi } };
+	}
+
 	scrolledLocation() {
 		let visible = this.visible();
 		let container = this.container.getBoundingClientRect();
 		let pageHeight = (container.height < window.innerHeight) ? container.height : window.innerHeight;
 		let pageWidth = (container.width < window.innerWidth) ? container.width : window.innerWidth;
 		let vertical = (this.settings.axis === "vertical");
-		let rtl =  (this.settings.direction === "rtl");
+		// Pages of vertical writing are below each other, and one is shown at a time
+		let paginated = this.isPaginated && vertical;
+		if (paginated) pageHeight = this.layout.height;
 		
 		let offset = 0;
 		let used = 0;
@@ -693,6 +706,7 @@ class DefaultViewManager {
 
 		let sections = visible.map((view) => {
 			let {index, href} = view.section;
+			if (view.contents && view.contents.fixedPage) return this.fixedLocation(view);
 			let position = view.position();
 			let width = view.width();
 			let height = view.height();
@@ -731,6 +745,8 @@ class DefaultViewManager {
 				pages.push(pg);
 			}
 
+			if (paginated) pages = [Math.round(startPos / pageHeight) + 1];
+
 			let mapping = this.mapping.page(view.contents, view.section.cfiBase, startPos, endPos);
 
 			return {
@@ -758,6 +774,7 @@ class DefaultViewManager {
 
 		let sections = visible.map((view) => {
 			let {index, href} = view.section;
+			if (view.contents && view.contents.fixedPage) return this.fixedLocation(view);
 			let offset;
 			let position = view.position();
 			let width = view.width();
@@ -941,9 +958,6 @@ class DefaultViewManager {
 
 		this.layout = layout;
 		this.updateLayout();
-		if (this.views && this.views.length > 0 && this.layout.name === "pre-paginated") {
-			this.display(this.views.first().section);
-		}
 		 // this.manager.layout(this.layout.format);
 	}
 
@@ -976,6 +990,12 @@ class DefaultViewManager {
 		this.viewSettings.height = this.layout.height;
 
 		this.setLayout(this.layout);
+
+		// One page at a time became two, or the other way round
+		const first = this.isPaginated && this.views && this.views.first();
+		if (first && first.settings.fixed && this.pagesSpread !== this.layout.divisor > 1) {
+			this.displayPages(first.section);
+		}
 	}
 
 	setLayout(layout){
@@ -1022,6 +1042,8 @@ class DefaultViewManager {
 			} else {
 				this.layout.spread(this.layout.settings.spread);
 			}
+			// The page has a different width with and without a spread
+			if (this.isPaginated) this.updateLayout();
 		}
 	}
 

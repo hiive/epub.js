@@ -123,12 +123,8 @@ class Layout {
 			divisor = 1;
 		}
 
-		if (this.name === "reflowable" && this._flow === "paginated" && !(_gap >= 0)) {
+		if (this._flow === "paginated" && !(_gap >= 0)) {
 			gap = ((section % 2 === 0) ? section : section - 1);
-		}
-
-		if (this.name === "pre-paginated" ) {
-			gap = 0;
 		}
 
 		//-- Double Page
@@ -141,10 +137,6 @@ class Layout {
 		} else {
 			columnWidth = width;
 			pageWidth = width;
-		}
-
-		if (this.name === "pre-paginated" && divisor > 1) {
-			width = columnWidth;
 		}
 
 		spreadWidth = (columnWidth * divisor) + gap;
@@ -185,16 +177,14 @@ class Layout {
 	}
 
 	/**
-	 * Apply Css to a Document
+	 * Apply Css to a Document of text. Fixed pages are scaled by their view instead.
 	 * @param  {Contents} contents
 	 * @return {Promise}
 	 */
 	format(contents, section, axis){
 		var formating;
 
-		if (this.name === "pre-paginated") {
-			formating = contents.fit(this.columnWidth, this.height, section);
-		} else if (this._flow === "paginated") {
+		if (this._flow === "paginated") {
 			formating = contents.columns(this.width, this.height, this.columnWidth, this.gap, this.settings.direction);
 		} else if (axis && axis === "horizontal") {
 			formating = contents.size(null, this.height);
@@ -215,10 +205,7 @@ class Layout {
 
 		let spreads, pages;
 
-		if (this.name === "pre-paginated") {
-			spreads = 1;
-			pages = 1;
-		} else if (this._flow === "paginated") {
+		if (this._flow === "paginated") {
 			pageLength = pageLength || this.delta;
 			spreads = Math.ceil( totalLength / pageLength);
 			pages = spreads * this.divisor;

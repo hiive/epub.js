@@ -1,6 +1,9 @@
 import EpubCFI from "./epubcfi";
 import { nodeBounds } from "./utils/core";
 
+const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}";
+const WORD = new RegExp(`[${UNSPACED}]|[^\\s${UNSPACED}]+`, "gu");
+
 /**
  * Map text locations to CFI ranges
  * @class
@@ -404,55 +407,28 @@ class Mapping {
 	}
 
 	/**
-	 * Split up a text node into ranges for each word
+	 * Split up a text node into ranges for each word. Where words aren't
+	 * separated by spaces, as in Chinese and Japanese, each character is one.
 	 * @private
 	 * @param {Node} root root node
-	 * @param {string} [_splitter] what to split on
 	 * @return {Range[]}
 	 */
-	splitTextNodeIntoRanges(node, _splitter){
-		var ranges = [];
-		var textContent = node.textContent || "";
-		var text = textContent.trim();
-		var range;
-		var doc = node.ownerDocument;
-		var splitter = _splitter || " ";
+	splitTextNodeIntoRanges(node){
+		const doc = node.ownerDocument;
+		const words = node.nodeType === Node.TEXT_NODE ? [...node.textContent.matchAll(WORD)] : [];
 
-		var pos = text.indexOf(splitter);
-
-		if(pos === -1 || node.nodeType != Node.TEXT_NODE) {
-			range = doc.createRange();
+		if (words.length < 2) {
+			const range = doc.createRange();
 			range.selectNodeContents(node);
 			return [range];
 		}
 
-		range = doc.createRange();
-		range.setStart(node, 0);
-		range.setEnd(node, pos);
-		ranges.push(range);
-		range = false;
-
-		while ( pos != -1 ) {
-
-			pos = text.indexOf(splitter, pos + 1);
-			if(pos > 0) {
-
-				if(range) {
-					range.setEnd(node, pos);
-					ranges.push(range);
-				}
-
-				range = doc.createRange();
-				range.setStart(node, pos+1);
-			}
-		}
-
-		if(range) {
-			range.setEnd(node, text.length);
-			ranges.push(range);
-		}
-
-		return ranges;
+		return words.map((word) => {
+			const range = doc.createRange();
+			range.setStart(node, word.index);
+			range.setEnd(node, word.index + word[0].length);
+			return range;
+		});
 	}
 
 

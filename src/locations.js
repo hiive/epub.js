@@ -81,6 +81,10 @@ class Locations {
 			.then(function(contents) {
 				var completed = new defer();
 				var locations = this.parse(contents, section.cfiBase);
+				// A page without text, such as a picture, is still a place in the book
+				if (locations.length === 0) {
+					locations = [`epubcfi(${section.cfiBase}!/4)`];
+				}
 				this._locations = this._locations.concat(locations);
 
 				section.unload();

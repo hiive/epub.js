@@ -5,6 +5,9 @@ import Contents from "../../contents";
 import { EVENTS } from "../../utils/constants";
 import { Pane, Highlight, Underline } from "marks-pane";
 
+/** How long to wait for a chapter's fonts, in ms; browsers show text without them after that. */
+const FONT_WAIT = 3000;
+
 class IframeView {
 	static ViewMap = new Map();
 	constructor(section, options) {
@@ -20,7 +23,7 @@ class IframeView {
 			layout: undefined,
 			globalLayoutProperties: {},
 			method: undefined,
-			forceRight: false,
+			fixed: undefined, // { side, spread, alone } if the section is a fixed page
 			allowScriptedContent: false,
 			allowPopups: false
 		}, options || {});
@@ -103,6 +106,12 @@ class IframeView {
 			this.iframe.sandbox += " allow-popups";
 		}
 		
+		if (this.settings.fixed) {
+			// A page is designed for paper, so it doesn't let the reader's background through
+			this.iframe.style.backgroundColor = "white";
+			this.iframe.style.position = "absolute";
+		}
+
 		this.iframe.setAttribute("enable-annotation", "true");
 
 		this.resizing = true;
@@ -163,6 +172,14 @@ class IframeView {
 			}.bind(this))
 			.then(function(){
 
+				if (this.settings.fixed) {
+					let axis = this.settings.flow === "scrolled" ? "vertical" : "horizontal";
+					this.setAxis(axis);
+					this.emit(EVENTS.VIEWS.AXIS, axis);
+					this.fitPage();
+					return;
+				}
+
 				// find and report the writingMode axis
 				let writingMode = this.contents.writingMode();
 
@@ -172,10 +189,6 @@ class IframeView {
 					axis = (writingMode.indexOf("vertical") === 0) ? "horizontal" : "vertical";
 				} else {
 					axis = (writingMode.indexOf("vertical") === 0) ? "vertical" : "horizontal";
-				}
-
-				if (writingMode.indexOf("vertical") === 0 && this.settings.flow === "paginated") {
-					this.layout.delta = this.layout.height;
 				}
 
 				this.setAxis(axis);
@@ -193,10 +206,6 @@ class IframeView {
 
 				// Expand the iframe to the full size of the content
 				this.expand();
-
-				if (this.settings.forceRight) {
-					this.element.style.marginLeft = this.width() + "px";
-				}
 			}.bind(this), function(e){
 				this.emit(EVENTS.VIEWS.LOAD_ERROR, e);
 				return new Promise((resolve, reject) => {
@@ -228,9 +237,7 @@ class IframeView {
 		var width = _width || this.settings.width;
 		var height = _height || this.settings.height;
 
-		if(this.layout.name === "pre-paginated") {
-			this.lock("both", width, height);
-		} else if(this.settings.axis === "horizontal") {
+		if(this.settings.axis === "horizontal") {
 			this.lock("height", width, height);
 		} else {
 			this.lock("width", width, height);
@@ -282,6 +289,11 @@ class IframeView {
 
 	// Resize a single axis based on content dimensions
 	expand(force) {
+		if (this.settings.fixed) {
+			this.fitPage();
+			return;
+		}
+
 		var width = this.lockedWidth;
 		var height = this.lockedHeight;
 		var columns;
@@ -292,12 +304,8 @@ class IframeView {
 
 		this._expanding = true;
 
-		if(this.layout.name === "pre-paginated") {
-			width = this.layout.columnWidth;
-			height = this.layout.height;
-		}
 		// Expand Horizontally
-		else if(this.settings.axis === "horizontal") {
+		if(this.settings.axis === "horizontal") {
 			// Get the width of the text
 			width = this.contents.textWidth();
 
@@ -308,7 +316,6 @@ class IframeView {
 			if (this.settings.forceEvenPages) {
 				columns = (width / this.layout.pageWidth);
 				if ( this.layout.divisor > 1 &&
-						 this.layout.name === "reflowable" &&
 						(columns % 2 > 0)) {
 					// add a blank page
 					width += this.layout.pageWidth;
@@ -333,18 +340,58 @@ class IframeView {
 		this._expanding = false;
 	}
 
+	/**
+	 * Scale a fixed page to the room there is for it. The frame keeps the size
+	 * that the page was designed for, so nothing in the page is laid out again.
+	 * @private
+	 */
+	fitPage() {
+		if (!this.iframe || !this.contents) return;
+
+		const { side, spread, alone } = this.settings.fixed;
+		const inSpread = spread && side !== "center";
+		const roomWidth = inSpread ? this.layout.width / 2 : this.layout.width;
+		const roomHeight = this.layout.height;
+
+		const viewport = this.contents.viewport();
+		const pageWidth = parseFloat(viewport.width) || roomWidth;
+		const pageHeight = parseFloat(viewport.height) || roomHeight;
+		const scale = Math.min(roomWidth / pageWidth, roomHeight / pageHeight);
+		const height = this.settings.flow === "scrolled" ? pageHeight * scale : roomHeight;
+
+		// Two pages meet in the middle
+		const free = roomWidth - pageWidth * scale;
+		const left = inSpread ? (side === "left" ? free : 0) : free / 2;
+		Object.assign(this.iframe.style, {
+			width: pageWidth + "px",
+			height: pageHeight + "px",
+			left: left + "px",
+			top: (height - pageHeight * scale) / 2 + "px",
+			transform: `scale(${scale})`,
+			transformOrigin: "0 0"
+		});
+		// Without the other page, leave its place empty
+		this.element.style.marginLeft = inSpread && alone && side === "right" ? roomWidth + "px" : "";
+		this.element.style.marginRight = inSpread && alone && side === "left" ? roomWidth + "px" : "";
+
+		if (this._needsReframe || roomWidth !== this._width || height !== this._height) {
+			this._needsReframe = false;
+			this.reframe(roomWidth, height);
+		}
+	}
+
 	reframe(width, height) {
 		var size;
 
 		if(isNumber(width)){
 			this.element.style.width = width + "px";
-			this.iframe.style.width = width + "px";
+			if (!this.settings.fixed) this.iframe.style.width = width + "px";
 			this._width = width;
 		}
 
 		if(isNumber(height)){
 			this.element.style.height = height + "px";
-			this.iframe.style.height = height + "px";
+			if (!this.settings.fixed) this.iframe.style.height = height + "px";
 			this._height = height;
 		}
 
@@ -442,6 +489,7 @@ class IframeView {
 		this.document = this.iframe.contentDocument;
 
 		this.contents = new Contents(this.document, this.document.body, this.section.cfiBase, this.section.index);
+		this.contents.fixedPage = !!this.settings.fixed;
 
 		this.rendering = false;
 
@@ -458,7 +506,7 @@ class IframeView {
 		this.contents.on(EVENTS.CONTENTS.EXPAND, () => {
 			if(this.displayed && this.iframe) {
 				this.expand();
-				if (this.contents) {
+				if (this.contents && !this.settings.fixed) {
 					this.layout.format(this.contents);
 				}
 			}
@@ -467,7 +515,7 @@ class IframeView {
 		this.contents.on(EVENTS.CONTENTS.RESIZE, (e) => {
 			if(this.displayed && this.iframe) {
 				this.expand();
-				if (this.contents) {
+				if (this.contents && !this.settings.fixed) {
 					this.layout.format(this.contents);
 				}
 			}
@@ -480,7 +528,7 @@ class IframeView {
 		this.layout = layout;
 
 		if (this.contents) {
-			this.layout.format(this.contents);
+			if (!this.settings.fixed) this.layout.format(this.contents);
 			this.expand();
 		}
 	}
@@ -512,6 +560,32 @@ class IframeView {
 		//TODO: remove content listeners for expanding
 	}
 
+	/**
+	 * Give the view its final size, which places in it are looked up by. It is
+	 * laid out before the content hooks run, and what they add can change its
+	 * size, as do the fonts that the chapter then turns out to need.
+	 * @return {Promise}
+	 */
+	async settle() {
+		try {
+			await this.prepared;
+		} catch (error) {
+			// The chapter can still be read without what the hook would have done
+			console.error("A content hook failed", error);
+		}
+		if (!this.displayed || this.settings.fixed) return;
+		// Laying the chapter out makes the browser request its fonts
+		this.expand();
+		const { fonts } = this.document;
+		if (!fonts || fonts.status === "loaded") return;
+		await Promise.race([
+			fonts.ready,
+			new Promise((resolve) => setTimeout(resolve, FONT_WAIT))
+		]);
+		// It can have been removed in the meantime
+		if (this.displayed) this.expand();
+	}
+
 	display(request) {
 		var displayed = new defer();
 
@@ -524,7 +598,7 @@ class IframeView {
 					this.onDisplayed(this);
 
 					this.displayed = true;
-					displayed.resolve(this);
+					this.settle().then(() => displayed.resolve(this));
 
 				}.bind(this), function (err) {
 					displayed.reject(err, this);
@@ -546,9 +620,10 @@ class IframeView {
 			this.iframe.style.visibility = "visible";
 
 			// Remind Safari to redraw the iframe
-			this.iframe.style.transform = "translateZ(0)";
+			const transform = this.iframe.style.transform;
+			this.iframe.style.transform = transform + " translateZ(0)";
 			this.iframe.offsetWidth;
-			this.iframe.style.transform = null;
+			this.iframe.style.transform = transform;
 		}
 
 		this.emit(EVENTS.VIEWS.SHOWN, this);
@@ -734,7 +809,7 @@ class IframeView {
 	placeMark(element, range) {
 		let top, right, left;
 
-		if(this.layout.name === "pre-paginated" ||
+		if(this.settings.fixed ||
 			this.settings.axis !== "horizontal") {
 			let pos = range.getBoundingClientRect();
 			top = pos.top;

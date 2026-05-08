@@ -3,7 +3,7 @@ import Section from "./section";
 import EpubCFI from "./epubcfi";
 
 export default class Locations {
-  constructor(spine: Spine, request?: Function, pause?: number);
+  constructor(spine?: Spine, request?: Function, pause?: number);
 
   generate(chars: number): Promise<Array<string>>;
 

@@ -19,6 +19,8 @@ export default class Contents {
     window: Window;
     sectionIndex: number;
     cfiBase: string;
+    /** Whether this is a page of a given size, and not text divided into pages. */
+    fixedPage?: boolean;
 
     static listenedEvents: string[];
 

@@ -13,6 +13,7 @@ export { default as EpubCFI } from './epubcfi';
 export { default as Rendition, Location } from './rendition';
 export { default as Contents } from './contents';
 export { default as Layout } from './layout';
+export { default as Locations } from './locations';
 export { NavItem } from './navigation';
 
 declare namespace ePub {
