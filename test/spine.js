@@ -26,4 +26,32 @@ describe('Spine', function() {
 		assert.equal( spine.get(1).cfiBase, "/6/4" );
 	});
 
+	// Books use linear="no" for covers and notes, but also for whole chapters
+	// that nothing links to. Skipping those would hide them from the reader.
+	describe('with items marked linear="no"', function() {
+		const spine = unpack(`
+			<itemref idref="one" linear="no"/><itemref idref="two"/><itemref idref="one" linear="no"/>
+			<itemref idref="two" linear="no"/><itemref idref="one"/><itemref idref="two" linear="no"/>`);
+		const walk = (from, step) => {
+			const indexes = [];
+			for (let section = from; section; section = section[step]()) indexes.push(section.index);
+			return indexes;
+		};
+
+		it('should go through all of them in order, both ways', function() {
+			assert.deepEqual( walk(spine.get(0), "next"), [0, 1, 2, 3, 4, 5] );
+			assert.deepEqual( walk(spine.get(5), "prev"), [5, 4, 3, 2, 1, 0] );
+		});
+
+		it('should start and end with them', function() {
+			assert.equal( spine.get().index, 0 );
+			assert.equal( spine.first().index, 0 );
+			assert.equal( spine.last().index, 5 );
+		});
+
+		it('should still say which they are', function() {
+			assert.deepEqual( spine.spineItems.map(({ linear }) => linear), [false, true, false, false, true, false] );
+		});
+	});
+
 });

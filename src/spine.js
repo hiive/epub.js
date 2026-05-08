@@ -68,56 +68,10 @@ class Spine {
 				}
 			}
 
-			if (item.linear === "yes") {
-				item.prev = function() {
-					let prevIndex = item.index;
-					while (prevIndex > 0) {
-						let prev = this.get(prevIndex-1);
-						if (prev) {
-							return prev;
-						}
-						prevIndex -= 1;
-					}
-					return;
-				}.bind(this);
-				item.next = function() {
-					let nextIndex = item.index;
-					while (nextIndex < this.spineItems.length-1) {
-						let next = this.get(nextIndex+1);
-						if (next && next.linear) {
-							return next;
-						}
-						nextIndex += 1;
-					}
-					return;
-				}.bind(this);
-			} else {
-				// Non-linear items (e.g., cover): navigate to the nearest
-				// linear section so the user isn't stuck.
-				item.prev = function() {
-					let prevIndex = item.index;
-					while (prevIndex > 0) {
-						let prev = this.get(prevIndex-1);
-						if (prev && prev.linear) {
-							return prev;
-						}
-						prevIndex -= 1;
-					}
-					return;
-				}.bind(this);
-				item.next = function() {
-					let nextIndex = item.index;
-					while (nextIndex < this.spineItems.length-1) {
-						let next = this.get(nextIndex+1);
-						if (next && next.linear) {
-							return next;
-						}
-						nextIndex += 1;
-					}
-					return;
-				}.bind(this);
-			}
-
+			// Items marked linear="no" are gone through as well. Often nothing
+			// links to them, and skipping them would hide them from the reader.
+			item.prev = () => this.get(item.index - 1) || undefined;
+			item.next = () => this.get(item.index + 1) || undefined;
 
 			spineItem = new Section(item, this.hooks);
 
@@ -142,13 +96,7 @@ class Spine {
 		var index = 0;
 
 		if (typeof target === "undefined") {
-			while (index < this.spineItems.length) {
-				let next = this.spineItems[index];
-				if (next && next.linear) {
-					break;
-				}
-				index += 1;
-			}
+			index = 0;
 		} else if(this.epubcfi.isCfiString(target)) {
 			let cfi = new EpubCFI(target);
 			index = cfi.spinePos;
@@ -238,16 +186,7 @@ class Spine {
 	 * @return {Section} first section
 	 */
 	first() {
-		let index = 0;
-
-		do {
-			let next = this.get(index);
-
-			if (next && next.linear) {
-				return next;
-			}
-			index += 1;
-		} while (index < this.spineItems.length) ;
+		return this.spineItems[0];
 	}
 
 	/**
@@ -255,15 +194,7 @@ class Spine {
 	 * @return {Section} last section
 	 */
 	last() {
-		let index = this.spineItems.length-1;
-
-		do {
-			let prev = this.get(index);
-			if (prev && prev.linear) {
-				return prev;
-			}
-			index -= 1;
-		} while (index >= 0);
+		return this.spineItems[this.spineItems.length - 1];
 	}
 
 	destroy() {

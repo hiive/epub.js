@@ -48,9 +48,7 @@ class Locations {
 		this.q.pause();
 
 		this.spine.each(function(section) {
-			if (section.linear) {
-				this.q.enqueue(this.process.bind(this), section);
-			}
+			this.q.enqueue(this.process.bind(this), section);
 		}.bind(this));
 
 		return this.q.run().then(function() {
@@ -195,14 +193,8 @@ class Locations {
 		this._wordCounter = 0;
 
 		this.spine.each(function(section) {
-			if (section.linear) {
-				if (start) {
-					if (section.index >= start.spinePos) {
-						this.q.enqueue(this.processWords.bind(this), section, wordCount, start, count);
-					}
-				} else {
-					this.q.enqueue(this.processWords.bind(this), section, wordCount, start, count);
-				}
+			if (!start || section.index >= start.spinePos) {
+				this.q.enqueue(this.processWords.bind(this), section, wordCount, start, count);
 			}
 		}.bind(this));
 
