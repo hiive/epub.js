@@ -230,10 +230,8 @@ class Book {
 		}
 
 		if(url) {
-			this.open(url, this.settings.openAs).catch((error) => {
-				var err = new Error("Cannot load book at "+ url );
-				this.emit(EVENTS.BOOK.OPEN_FAILED, err);
-			});
+			// The promises of the book and the event tell about a failure
+			this.open(url, this.settings.openAs).catch(() => {});
 		}
 	}
 
@@ -273,7 +271,22 @@ class Book {
 				.then(this.openPackaging.bind(this));
 		}
 
+		opening.catch((error) => this.fail(input, error));
 		return opening;
+	}
+
+	/**
+	 * Tell everyone who waits for the book that it can't be opened
+	 * @private
+	 */
+	fail(input, error) {
+		const name = typeof input === "string" ? ` at ${input}` : "";
+		const failure = new Error(`Cannot load book${name}`, { cause: error });
+		// Not everyone waits for all of these
+		const promises = [this.opened, this.ready, ...Object.values(this.loaded)];
+		for (const promise of promises) promise.catch(() => {});
+		for (const deferred of [this.opening, ...Object.values(this.loading)]) deferred.reject(failure);
+		this.emit(EVENTS.BOOK.OPEN_FAILED, failure);
 	}
 
 	/**
