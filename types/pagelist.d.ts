@@ -10,9 +10,12 @@ export default class Pagelist {
 
   parse(xml: XMLDocument): Array<PageListItem>;
 
-  pageFromCfi(cfi: string): number;
+  /** The name of the page, such as "iv", or -1 if it isn't known. */
+  pageFromCfi(cfi: string): string | number;
 
-  cfiFromPage(pg: string | number): string;
+  cfiFromPage(pg: string): string | number;
+
+  hrefFromPage(pg: string): string | undefined;
 
   pageFromPercentage(percent: number): number;
 
