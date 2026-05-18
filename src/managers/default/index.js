@@ -239,7 +239,7 @@ class DefaultViewManager {
 		this.emit(EVENTS.MANAGERS.RESIZED, {
 			width: this._stageSize.width,
 			height: this._stageSize.height
-		}, epubcfi || this.target);
+		}, epubcfi);
 	}
 
 	createView(section, fixed) {
@@ -285,7 +285,7 @@ class DefaultViewManager {
 			target = undefined;
 		}
 
-		// If the window is resized before rendered, call resize with original target
+		// The continuous manager keeps this in place while the chapter takes shape
 		this.target = target;
 
 		if (section && this.isFixed(section)) {
@@ -921,8 +921,6 @@ class DefaultViewManager {
 
 		this.scrollTop = scrollTop;
 		this.scrollLeft = scrollLeft;
-
-		this.target = undefined;
 
 		if(!this.ignore) {
 			this.emit(EVENTS.MANAGERS.SCROLL, {

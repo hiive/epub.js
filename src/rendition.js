@@ -310,6 +310,9 @@ class Rendition {
 		if (this.displaying) {
 			this.displaying.resolve();
 		}
+		// What to show again if the size changes: what was asked for, until the
+		// reader moves on. Pages of another size start at another place.
+		this.requested = { target, start: undefined };
 		return this.q.enqueue(this._display, target);
 	}
 
@@ -339,6 +342,7 @@ class Rendition {
 		section = this.book.spine.get(target);
 
 		if(!section){
+			this.requested = undefined;
 			displaying.reject(new Error("No Section Found"));
 			return displayed;
 		}
@@ -364,6 +368,7 @@ class Rendition {
 				 * @memberof Rendition
 				 */
 				this.emit(EVENTS.RENDITION.DISPLAY_ERROR, err);
+				displaying.reject(err);
 			});
 
 		return displayed;
@@ -463,6 +468,21 @@ class Rendition {
 	}
 
 	/**
+	 * @private
+	 */
+	setLocation(located){
+		this.location = located;
+
+		const { requested } = this;
+		if (!requested) return;
+		if (requested.start === undefined) {
+			requested.start = located.start.cfi;
+		} else if (requested.start !== located.start.cfi) {
+			this.requested = undefined;
+		}
+	}
+
+	/**
 	 * Report resize events and display the last seen location
 	 * @private
 	 */
@@ -483,6 +503,8 @@ class Rendition {
 
 		if (epubcfi) {
 			this.display(epubcfi);
+		} else if (this.requested) {
+			this.display(this.requested.target);
 		} else if (this.location && this.location.start) {
 			this.display(this.location.start.cfi);
 		}
@@ -705,7 +727,7 @@ class Rendition {
 							return;
 						}
 
-						this.location = located;
+						this.setLocation(located);
 
 						this.emit(EVENTS.RENDITION.LOCATION_CHANGED, {
 							index: this.location.start.index,
@@ -724,7 +746,7 @@ class Rendition {
 						return;
 					}
 
-					this.location = located;
+					this.setLocation(located);
 
 					/**
 					 * @event locationChanged
