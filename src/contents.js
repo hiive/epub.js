@@ -1067,7 +1067,11 @@ class Contents {
 		this.layoutStyle("paginated");
 
 		if (dir === "rtl" && axis === "horizontal") {
+			// Puts the columns in order from right to left. The text keeps its own direction
+			this.textDirection = this.textDirection || this.window.getComputedStyle(this.content).direction;
 			this.direction(dir);
+			this.content.style.setProperty("direction", dir, "important");
+			this.addStylesheetCss(`:where(body > :not([dir])) { direction: ${this.textDirection} }`, "text-direction");
 		}
 
 		this.width(width);

@@ -36,6 +36,28 @@ describe('Contents', function() {
 		opened = [];
 	});
 
+	describe('direction', function() {
+
+		const directions = (contents, ...selectors) => selectors.map((selector) =>
+			contents.window.getComputedStyle(contents.document.querySelector(selector)).direction);
+
+		it("should put the columns in order from right to left, but leave the text as it is", function() {
+			const contents = paginate(LINE.repeat(60) + '<p id="rtl" dir="rtl">x</p>', "rtl");
+			assert.deepEqual( directions(contents, "body", "p", "#rtl"), ["rtl", "ltr", "rtl"] );
+			const [first, last] = [contents.document.body.firstElementChild, contents.document.body.lastElementChild];
+			assert.ok( last.getBoundingClientRect().right < first.getBoundingClientRect().left );
+
+			// Again, as when the window changes its size
+			contents.columns(PAGE, 300, PAGE - GAP, GAP, "rtl");
+			assert.deepEqual( directions(contents, "body", "p", "#rtl"), ["rtl", "ltr", "rtl"] );
+		});
+
+		it("should leave text alone that is read from right to left", function() {
+			const contents = paginate(`<style>body { direction: rtl }</style>${LINE}`, "rtl");
+			assert.deepEqual( directions(contents, "body", "p"), ["rtl", "rtl"] );
+		});
+	});
+
 	describe('textWidth', function() {
 
 		it("should not add pages for text hidden off the left edge", function() {
