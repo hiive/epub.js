@@ -93,4 +93,36 @@ describe('Contents', function() {
 
 	});
 
+	describe('locationOf', function() {
+
+		// Places that are a whole element, such as the start of a paragraph, rather than a letter in it
+		it("should find a place that is an element, without an error", function() {
+			const contents = paginate(LINE + '<p id="second">Second <em>paragraph</em> here.</p>');
+			const errors = [];
+			const error = console.error;
+			console.error = (...args) => errors.push(args);
+			let found;
+			try {
+				found = ["/4/2", "/4/4"].map((path) => contents.locationOf(`epubcfi(/6/2!${path})`));
+			} finally {
+				console.error = error;
+			}
+			assert.deepEqual( errors, [] );
+			const rects = ["p", "#second"].map((selector) => contents.document.querySelector(selector).getBoundingClientRect());
+			assert.deepEqual( found, rects.map(({ left, top }) => ({ left, top })) );
+		});
+
+		it("should still find a letter in a text", function() {
+			const contents = paginate(LINE);
+			const text = contents.document.querySelector("p").firstChild;
+			const range = contents.document.createRange();
+			range.setStart(text, 4);
+			range.setEnd(text, 9);
+			const { left, top } = range.getBoundingClientRect();
+			const found = contents.locationOf("epubcfi(/6/2!/4/2/1:4)");
+			assert.ok( Math.abs(found.left - left) < 1 && Math.abs(found.top - top) < 1, JSON.stringify([found, { left, top }]) );
+		});
+
+	});
+
 });

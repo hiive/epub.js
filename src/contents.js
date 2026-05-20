@@ -618,9 +618,12 @@ class Contents {
 
 			if(range) {
 				try {
-					if (!range.endContainer ||
+					// Only in a text, where offsets count letters. In an element they
+					// count children, and the element itself gives the place below.
+					if (range.startContainer.nodeType === Node.TEXT_NODE &&
+						(!range.endContainer ||
 						(range.startContainer == range.endContainer
-						&& range.startOffset == range.endOffset)) {
+						&& range.startOffset == range.endOffset))) {
 						// If the end for the range is not set, it results in collapsed becoming
 						// true. This in turn leads to inconsistent behaviour when calling
 						// getBoundingRect. Wrong bounds lead to the wrong page being displayed.
