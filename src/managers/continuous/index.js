@@ -38,6 +38,7 @@ class ContinuousViewManager extends DefaultViewManager {
 			axis: this.settings.axis,
 			flow: this.settings.flow,
 			layout: this.layout,
+			method: this.settings.method, // srcdoc, blobUrl, write: as the default manager
 			width: 0,
 			height: 0,
 			forceEvenPages: false,
