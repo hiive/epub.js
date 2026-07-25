@@ -534,8 +534,8 @@ class Contents {
 	 * @private
 	 */
 	resizeObservers() {
-		// create an observer instance
-		this.observer = new ResizeObserver((e) => {
+		// the chapter's own window observes its document: sizes are compared within the document they are in
+		this.observer = new this.window.ResizeObserver((e) => {
 			requestAnimationFrame(this.resizeCheck.bind(this));
 		});
 
