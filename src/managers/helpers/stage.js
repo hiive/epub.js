@@ -153,6 +153,11 @@ class Stage {
 			 !isNumber(this.settings.height) ) {
 			this.resizeFunc = throttle(func, 50);
 			window.addEventListener("resize", this.resizeFunc, false);
+			// The element it is in can change its size without the window: when what is beside it comes or goes
+			if (typeof ResizeObserver !== "undefined") {
+				this.resizeObserver = new ResizeObserver(() => this.resizeFunc());
+				this.resizeObserver.observe(this.element);
+			}
 		}
 
 	}
@@ -357,6 +362,10 @@ class Stage {
 			}
 
 			window.removeEventListener("resize", this.resizeFunc);
+			if (this.resizeObserver) {
+				this.resizeObserver.disconnect();
+				this.resizeObserver = undefined;
+			}
 			window.removeEventListener("orientationchange", this.orientationChangeFunc);
 
 		}
