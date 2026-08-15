@@ -965,14 +965,15 @@ class DefaultViewManager {
 			return;
 		}
 
-		this._stageSize = this.stage.size();
+		// The size the views were laid out for stays as it is: a resize compares with it, and lays them out again
+		const stageSize = this.stage.size();
 
 		if(!this.isPaginated) {
-			this.layout.calculate(this._stageSize.width, this._stageSize.height);
+			this.layout.calculate(stageSize.width, stageSize.height);
 		} else {
 			this.layout.calculate(
-				this._stageSize.width,
-				this._stageSize.height,
+				stageSize.width,
+				stageSize.height,
 				this.settings.gap
 			);
 
